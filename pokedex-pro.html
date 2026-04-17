@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PokéDex Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ============================================================
+       RESET & ROOT VARIABLES
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0e1a;
+      --surface:  #111827;
+      --card:     #161f32;
+      --card2:    #1c2a42;
+      --border:   #1e3a5f;
+      --border2:  #2a4a7a;
+      --text:     #e8f4fd;
+      --muted:    #7b9bb8;
+      --dim:      #3a5a7a;
+      --accent:   #3b82f6;
+      --accent2:  #60a5fa;
+      --radius:   12px;
+      --font:     'Outfit', sans-serif;
+      --mono:     'Space Mono', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ============================================================
+       LAYOUT
+    ============================================================ */
+    .app { min-height: 100vh; padding-bottom: 80px; }
+
+    /* ============================================================
+       HEADER
+    ============================================================ */
+    .header {
+      background: linear-gradient(180deg, #0d1425 0%, transparent 100%);
+      padding: 40px 24px 32px;
+      text-align: center;
+      position: relative;
+    }
+    .header::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 10%; right: 10%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border2), transparent);
+    }
+    .logo {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .3em;
+      color: var(--dim);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .title {
+      font-size: clamp(32px, 6vw, 52px);
+      font-weight: 700;
+      background: linear-gradient(135deg, #93c5fd, #3b82f6, #1d4ed8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -1.5px;
+      line-height: 1;
+    }
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 8px;
+      font-weight: 300;
+    }
+
+    /* ============================================================
+       SEARCH + AUTOCOMPLETE
+    ============================================================ */
+    .search-wrap {
+      max-width: 560px;
+      margin: 28px auto 0;
+      position: relative;
+    }
+    .search-box {
+      width: 100%;
+      padding: 14px 48px 14px 48px;
+      background: var(--surface);
+      border: 1.5px solid var(--border2);
+      border-radius: 50px;
+      font-size: 16px;
+      color: var(--text);
+      font-family: var(--font);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .search-box:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, .15);
+    }
+    .search-box::placeholder { color: var(--dim); }
+    .search-icon {
+      position: absolute;
+      left: 17px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--dim);
+      font-size: 19px;
+      pointer-events: none;
+      user-select: none;
+    }
+    .search-clear {
+      position: absolute;
+      right: 16px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 17px;
+      padding: 4px;
+      line-height: 1;
+      display: none;
+    }
+    .search-clear.visible { display: block; }
+
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0; right: 0;
+      background: var(--card);
+      border: 1.5px solid var(--border2);
+      border-radius: 16px;
+      z-index: 200;
+      overflow: hidden;
+      max-height: 320px;
+      overflow-y: auto;
+      display: none;
+      box-shadow: 0 16px 48px rgba(0,0,0,.5);
+    }
+    .dropdown.open { display: block; }
+    .dropdown::-webkit-scrollbar { width: 4px; }
+    .dropdown::-webkit-scrollbar-track { background: transparent; }
+    .dropdown::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    .drop-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 18px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      transition: background .12s;
+    }
+    .drop-item:last-child { border-bottom: none; }
+    .drop-item:hover, .drop-item.active { background: var(--card2); }
+
+    .drop-sprite {
+      width: 36px; height: 36px;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+    .drop-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--dim);
+      min-width: 38px;
+    }
+    .drop-name {
+      font-weight: 500;
+      text-transform: capitalize;
+      font-size: 14px;
+      flex: 1;
+    }
+    .drop-types { display: flex; gap: 4px; }
+
+    /* ============================================================
+       MAIN CONTAINER
+    ============================================================ */
+    .main {
+      max-width: 920px;
+      margin: 36px auto;
+      padding: 0 16px;
+    }
+
+    /* ============================================================
+       POKEMON CARD
+    ============================================================ */
+    .pokemon-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+    }
+
+    .pk-hero {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+    }
+    @media (max-width: 600px) {
+      .pk-hero { grid-template-columns: 1fr; }
+    }
+
+    .pk-left {
+      padding: 36px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 280px;
+      position: relative;
+      overflow: hidden;
+    }
+    .pk-deco-ball {
+      position: absolute;
+      right: -50px; top: -50px;
+      width: 220px; height: 220px;
+      border-radius: 50%;
+      border: 44px solid rgba(255,255,255,.03);
+      pointer-events: none;
+    }
+    .pk-deco-line {
+      position: absolute;
+      right: -50px; top: 65px;
+      width: 220px; height: 44px;
+      border-top: 1px solid rgba(255,255,255,.04);
+      pointer-events: none;
+    }
+
+    .pk-num {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--dim);
+      letter-spacing: .1em;
+      margin-bottom: 10px;
+      z-index: 1;
+    }
+    .pk-img {
+      width: 180px; height: 180px;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 28px rgba(0,0,0,.5));
+      transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+      z-index: 1;
+      cursor: pointer;
+    }
+    .pk-img:hover {
+      transform: scale(1.08) translateY(-6px);
+      filter: drop-shadow(0 16px 40px rgba(59,130,246,.35));
+    }
+
+    .pk-right { padding: 32px 32px 28px; }
+
+    .pk-name {
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 700;
+      text-transform: capitalize;
+      letter-spacing: -.5px;
+      line-height: 1.1;
+    }
+    .pk-genus {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 5px;
+      font-weight: 300;
+    }
+
+    .types-row { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+
+    .type-badge {
+      padding: 5px 15px;
+      border-radius: 50px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .pk-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.75;
+      margin-top: 12px;
+    }
+
+    .pk-meta {
+      display: flex;
+      gap: 24px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+    .pk-meta-item {}
+    .pk-meta-label {
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: .07em;
+    }
+    .pk-meta-val {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 15px;
+      margin-top: 2px;
+    }
+
+    /* ============================================================
+       TABS
+    ============================================================ */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      padding: 15px 26px;
+      background: none;
+      border: none;
+      color: var(--dim);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color .2s, border-color .2s;
+    }
+    .tab-btn.active {
+      color: var(--accent2);
+      border-bottom-color: var(--accent);
+    }
+    .tab-btn:hover:not(.active) { color: var(--muted); }
+
+    .tab-content { padding: 28px; }
+    @media (max-width: 500px) { .tab-content { padding: 20px 16px; } }
+
+    /* ============================================================
+       SECTION HEADER
+    ============================================================ */
+    .section-h {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+    }
+    .section-h::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ============================================================
+       STATS TAB
+    ============================================================ */
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      min-width: 76px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .stat-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 34px;
+      text-align: right;
+    }
+    .stat-bar-wrap {
+      flex: 1;
+      background: var(--surface);
+      border-radius: 4px;
+      height: 8px;
+      overflow: hidden;
+    }
+    .stat-bar {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 1s cubic-bezier(.4, 0, .2, 1);
+    }
+    .stat-total {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .stat-total-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      font-family: var(--mono);
+    }
+    .stat-total-val {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+
+    /* ============================================================
+       TYPE EFFECTIVENESS TAB
+    ============================================================ */
+    .eff-section { margin-bottom: 24px; }
+    .eff-title {
+      font-size: 11px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      margin-bottom: 10px;
+      font-family: var(--mono);
+    }
+    .eff-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .eff-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px 5px 6px;
+      border-radius: 50px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .eff-type-inner {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+    .eff-mult {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* ============================================================
+       ABILITIES TAB
+    ============================================================ */
+    .ability-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 12px;
+      transition: border-color .2s;
+    }
+    .ability-card:hover { border-color: var(--border2); }
+    .ability-card.hidden-ab { border-color: rgba(234, 179, 8, .3); }
+    .ability-card.hidden-ab:hover { border-color: rgba(234, 179, 8, .55); }
+
+    .ab-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .ab-name {
+      font-size: 15px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+    .ab-hidden-tag {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(234, 179, 8, .15);
+      color: #eab308;
+      border: 1px solid rgba(234, 179, 8, .3);
+      font-weight: 700;
+      letter-spacing: .06em;
+      font-family: var(--mono);
+    }
+    .ab-flavor {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 6px;
+    }
+    .ab-effect {
+      font-size: 13px;
+      color: var(--text);
+      opacity: .75;
+      line-height: 1.65;
+    }
+
+    /* ============================================================
+       MOVES TAB
+    ============================================================ */
+    .moves-filter {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      padding: 6px 16px;
+      border-radius: 50px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border2);
+      background: var(--surface);
+      color: var(--muted);
+      transition: all .15s;
+      font-family: var(--font);
+    }
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .filter-btn:hover:not(.active) { border-color: var(--muted); color: var(--text); }
+
+    .moves-scroll { overflow-x: auto; }
+    .moves-scroll::-webkit-scrollbar { height: 4px; }
+    .moves-scroll::-webkit-scrollbar-track { background: transparent; }
+    .moves-scroll::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    .moves-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 400px;
+    }
+    .moves-table th {
+      padding: 10px 14px;
+      text-align: left;
+      color: var(--dim);
+      font-weight: 500;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+    .moves-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(30, 58, 95, .35);
+      vertical-align: middle;
+    }
+    .moves-table tr:last-child td { border-bottom: none; }
+    .moves-table tbody tr:hover td { background: var(--surface); }
+
+    .move-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      text-transform: capitalize;
+    }
+    .meta-tag {
+      font-size: 9px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(234, 179, 8, .15);
+      color: #fbbf24;
+      border: 1px solid rgba(234, 179, 8, .25);
+      font-family: var(--mono);
+      font-weight: 700;
+      letter-spacing: .05em;
+      white-space: nowrap;
+    }
+    .cat-badge {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+      letter-spacing: .03em;
+      white-space: nowrap;
+    }
+    .cat-physical { background: rgba(239, 68, 68, .15); color: #f87171; }
+    .cat-special   { background: rgba(139, 92, 246, .15); color: #a78bfa; }
+    .cat-status    { background: rgba(156, 163, 175, .15); color: #9ca3af; }
+
+    .mono-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* ============================================================
+       LOADING / EMPTY STATES
+    ============================================================ */
+    .state-center {
+      text-align: center;
+      padding: 70px 20px;
+      color: var(--muted);
+    }
+    .state-icon {
+      font-size: 56px;
+      display: block;
+      margin-bottom: 14px;
+    }
+    .state-title {
+      font-size: 16px;
+      font-weight: 500;
+    }
+    .state-hint {
+      font-size: 13px;
+      opacity: .6;
+      margin-top: 8px;
+    }
+    .state-error { color: #f87171; }
+
+    .loading-dots { display: inline-flex; gap: 5px; }
+    .loading-dots span {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: dot 1.2s infinite;
+    }
+    .loading-dots span:nth-child(2) { animation-delay: .2s; }
+    .loading-dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes dot {
+      0%, 80%, 100% { opacity: .2; transform: scale(.8); }
+      40% { opacity: 1; transform: scale(1); }
+    }
+
+    /* ============================================================
+       ANIMATIONS
+    ============================================================ */
+    .fade-in {
+      animation: fadeIn .3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ============================================================
+       RESPONSIVE
+    ============================================================ */
+    @media (max-width: 480px) {
+      .pk-name { font-size: 24px; }
+      .pk-img  { width: 140px; height: 140px; }
+      .pk-left { min-height: 200px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- Rendered by JS below -->
+</div>
+
+<script>
+/* ==================================================================
+   DATA — Type Chart & Meta Moves
+================================================================== */
+
+const TYPE_COLORS = {
+  Normal:"#9FA19F",Fire:"#E62829",Water:"#2980EF",Electric:"#FAC000",
+  Grass:"#3FA129",Ice:"#3DCEF3",Fighting:"#FF8000",Poison:"#9141CB",
+  Ground:"#915121",Flying:"#81B9EF",Psychic:"#EF4179",Bug:"#91A119",
+  Rock:"#AFA981",Ghost:"#704170",Dragon:"#5060E1",Dark:"#624D4E",
+  Steel:"#60A1B8",Fairy:"#EF70EF"
+};
+
+// Generation 6+ type chart
+// CHART[attacking][defending] = multiplier (missing = 1.0)
+const CHART = {
+  Normal:   { Rock:.5, Ghost:0, Steel:.5 },
+  Fire:     { Fire:.5, Water:.5, Grass:2, Ice:2, Bug:2, Rock:.5, Dragon:.5, Steel:2 },
+  Water:    { Fire:2, Water:.5, Grass:.5, Ground:2, Rock:2, Dragon:.5 },
+  Electric: { Water:2, Electric:.5, Grass:.5, Ground:0, Flying:2, Dragon:.5 },
+  Grass:    { Fire:.5, Water:2, Grass:.5, Poison:.5, Ground:2, Flying:.5, Bug:.5, Rock:2, Dragon:.5, Steel:.5 },
+  Ice:      { Water:.5, Grass:2, Ice:.5, Ground:2, Flying:2, Dragon:2, Steel:.5 },
+  Fighting: { Normal:2, Ice:2, Poison:.5, Flying:.5, Psychic:.5, Bug:.5, Rock:2, Ghost:0, Dark:2, Steel:2, Fairy:.5 },
+  Poison:   { Grass:2, Poison:.5, Ground:.5, Rock:.5, Ghost:.5, Steel:0, Fairy:2 },
+  Ground:   { Fire:2, Electric:2, Grass:.5, Poison:2, Flying:0, Bug:.5, Rock:2, Steel:2 },
+  Flying:   { Electric:.5, Grass:2, Fighting:2, Bug:2, Rock:.5, Steel:.5 },
+  Psychic:  { Fighting:2, Poison:2, Psychic:.5, Dark:0, Steel:.5 },
+  Bug:      { Fire:.5, Grass:2, Fighting:.5, Flying:.5, Psychic:2, Ghost:.5, Dark:2, Steel:.5, Fairy:.5 },
+  Rock:     { Fire:2, Ice:2, Fighting:.5, Ground:.5, Flying:2, Bug:2, Steel:.5 },
+  Ghost:    { Normal:0, Psychic:2, Ghost:2, Dark:.5 },
+  Dragon:   { Dragon:2, Steel:.5, Fairy:0 },
+  Dark:     { Fighting:.5, Psychic:2, Ghost:2, Dark:.5, Fairy:.5 },
+  Steel:    { Fire:.5, Water:.5, Electric:.5, Ice:2, Rock:2, Steel:.5, Fairy:2 },
+  Fairy:    { Fire:.5, Fighting:2, Poison:.5, Dragon:2, Dark:2, Steel:.5 },
+};
+
+// Competitive / meta moves to highlight in the moves table
+// Add any move slug here to automatically give it the META badge
+const META_MOVES = new Set([
+  "earthquake","ice-beam","flamethrower","thunderbolt","surf","shadow-ball",
+  "swords-dance","dragon-dance","nasty-plot","calm-mind","stealth-rock",
+  "close-combat","u-turn","volt-switch","rapid-spin","defog","roost",
+  "recover","wish","protect","toxic","will-o-wisp","scald","fire-blast",
+  "blizzard","thunder","energy-ball","psychic","focus-blast","aura-sphere",
+  "dark-pulse","iron-head","stone-edge","rock-slide","bullet-punch",
+  "extreme-speed","agility","spore","leech-seed","substitute","baton-pass",
+  "dragon-claw","outrage","hyper-voice","moonblast","play-rough","knock-off",
+  "pursuit","fire-punch","ice-punch","thunder-punch","power-whip","giga-drain",
+  "draco-meteor","overheat","leaf-storm","hurricane","air-slash","heat-wave",
+  "body-press","flip-turn","trick-room","psyshock","shadow-claw","crunch",
+  "waterfall","high-jump-kick","gyro-ball","explosion","self-destruct",
+  "trick","ice-spinner","endeavor","encore","taunt","whirlwind","haze",
+  "spikes","toxic-spikes","sticky-web","magic-coat","magic-room","trick-room"
+]);
+
+const STAT_COLORS = {
+  hp:"#f87171", attack:"#fb923c", defense:"#facc15",
+  "special-attack":"#a78bfa", "special-defense":"#34d399", speed:"#60a5fa"
+};
+const STAT_LABELS = {
+  hp:"HP", attack:"Atk", defense:"Def",
+  "special-attack":"Sp.Atk", "special-defense":"Sp.Def", speed:"Speed"
+};
+
+/* ==================================================================
+   UTILITY FUNCTIONS
+================================================================== */
+
+/**
+ * Calculate type effectiveness for a defending pokemon.
+ * @param {string[]} defTypes  - e.g. ["water", "flying"]
+ * @returns {Object}  { mult: [attackingType, ...] }
+ */
+function calcEffectiveness(defTypes) {
+  const result = {};
+  Object.keys(TYPE_COLORS).forEach(atk => {
+    let mult = 1;
+    defTypes.forEach(def => {
+      const key = def.charAt(0).toUpperCase() + def.slice(1);
+      mult *= (CHART[atk]?.[key] ?? 1);
+    });
+    mult = Math.round(mult * 100) / 100;
+    if (mult !== 1) {
+      if (!result[mult]) result[mult] = [];
+      result[mult].push(atk);
+    }
+  });
+  return result;
+}
+
+/** Capitalise first letter */
+function cap(str) {
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
+}
+
+/** Format a pokemon name slug to readable form */
+function formatName(slug) {
+  return slug.replace(/-/g, " ");
+}
+
+/** Safely get type colour */
+function typeColor(typeName) {
+  return TYPE_COLORS[cap(typeName)] || "#888";
+}
+
+/* ==================================================================
+   API HELPERS  (PokeAPI v2)
+================================================================== */
+
+const API = "https://pokeapi.co/api/v2";
+const cache = {};   // simple in-memory cache keyed by URL
+
+async function apiFetch(url) {
+  if (cache[url]) return cache[url];
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  cache[url] = data;
+  return data;
+}
+
+/* ==================================================================
+   RENDER HELPERS (vanilla DOM)
+================================================================== */
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => {
+    if (k === "class") node.className = v;
+    else if (k === "style") Object.assign(node.style, v);
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2).toLowerCase(), v);
+    else node.setAttribute(k, v);
+  });
+  children.flat(Infinity).forEach(child => {
+    if (child == null) return;
+    node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+  });
+  return node;
+}
+
+function renderTypeBadge(typeName, small = false) {
+  const c = typeColor(typeName);
+  return el("span", {
+    class: "type-badge",
+    style: {
+      background: c + "25",
+      color: c,
+      border: `1px solid ${c}44`,
+      padding: small ? "3px 10px" : "5px 15px",
+      fontSize: small ? "11px" : "12px"
+    }
+  }, cap(typeName));
+}
+
+/* ==================================================================
+   COMPONENT: STATS TAB
+================================================================== */
+
+function renderStatsTab(stats) {
+  const container = el("div", { class: "fade-in" });
+  const total = stats.reduce((s, st) => s + st.base_stat, 0);
+
+  stats.forEach(st => {
+    const name  = st.stat.name;
+    const value = st.base_stat;
+    const pct   = Math.min((value / 255) * 100, 100);
+    const color = STAT_COLORS[name] || "#60a5fa";
+
+    const bar = el("div", { class: "stat-bar", style: { width: "0%", background: color } });
+    // Animate bar width after paint
+    requestAnimationFrame(() => setTimeout(() => { bar.style.width = pct + "%"; }, 50));
+
+    container.appendChild(
+      el("div", { class: "stat-row" },
+        el("span", { class: "stat-label" }, STAT_LABELS[name] || name),
+        el("span", { class: "stat-val", style: { color } }, String(value)),
+        el("div", { class: "stat-bar-wrap" }, bar)
+      )
+    );
+  });
+
+  const totalRow = el("div", { class: "stat-total" },
+    el("span", { class: "stat-total-label" }, "Total Base Stats"),
+    el("span", { class: "stat-total-val" }, String(total))
+  );
+  container.appendChild(totalRow);
+  return container;
+}
+
+/* ==================================================================
+   COMPONENT: TYPE EFFECTIVENESS TAB
+================================================================== */
+
+function renderTypesTab(types) {
+  const container = el("div", { class: "fade-in" });
+  const eff = calcEffectiveness(types);
+
+  const order  = [4, 2, 0, 0.5, 0.25];
+  const labels = {
+    4:    "4× Weakness — Takes quadruple damage",
+    2:    "2× Weakness — Takes double damage",
+    0:    "Immune — Takes no damage",
+    0.5:  "½× Resistant — Takes half damage",
+    0.25: "¼× Resistant — Takes quarter damage",
+  };
+  const multColors = {
+    4: "#f87171", 2: "#fb923c", 0: "#a78bfa", 0.5: "#34d399", 0.25: "#22d3ee"
+  };
+
+  let hasAny = false;
+  order.forEach(mult => {
+    const list = eff[mult];
+    if (!list?.length) return;
+    hasAny = true;
+
+    const grid = el("div", { class: "eff-grid" });
+    list.forEach(typeName => {
+      const c  = typeColor(typeName);
+      const mc = multColors[mult] || "#888";
+      const multStr = mult === 0.25 ? "¼×" : mult === 0.5 ? "½×" : mult + "×";
+
+      const typeInner = el("span", {
+        class: "eff-type-inner",
+        style: { background: c + "22", color: c }
+      }, typeName);
+
+      const multInner = el("span", {
+        class: "eff-mult",
+        style: { color: mc, background: mc + "22" }
+      }, multStr);
+
+      grid.appendChild(
+        el("div", { class: "eff-badge", style: { borderColor: c + "44" } },
+          typeInner, multInner
+        )
+      );
+    });
+
+    const section = el("div", { class: "eff-section" },
+      el("div", { class: "eff-title" }, labels[mult]),
+      grid
+    );
+    container.appendChild(section);
+  });
+
+  if (!hasAny) {
+    container.appendChild(
+      el("p", { style: { color: "var(--muted)", fontSize: "14px" } },
+        "This Pokémon has no type weaknesses, resistances, or immunities."
+      )
+    );
+  }
+  return container;
+}
+
+/* ==================================================================
+   COMPONENT: ABILITIES TAB
+================================================================== */
+
+function renderAbilitiesTab(abilities, abilityDetails) {
+  const container = el("div", { class: "fade-in" });
+  container.appendChild(
+    el("div", { class: "section-h" }, "Abilities")
+  );
+
+  abilities.forEach(a => {
+    const name   = a.ability.name;
+    const detail = abilityDetails[name];
+    const isHidden = a.is_hidden;
+
+    const header = el("div", { class: "ab-header" },
+      el("span", { class: "ab-name" }, formatName(name)),
+      ...(isHidden ? [el("span", { class: "ab-hidden-tag" }, "Hidden")] : [])
+    );
+
+    const card = el("div", { class: `ability-card${isHidden ? " hidden-ab" : ""}` }, header);
+
+    if (detail) {
+      const engFlavor = detail.flavor_text_entries
+        ?.filter(e => e.language.name === "en")
+        ?.slice(-1)[0]?.flavor_text;
+      const engEffect = detail.effect_entries
+        ?.find(e => e.language.name === "en")?.short_effect;
+
+      if (engFlavor) {
+        card.appendChild(el("div", { class: "ab-flavor" }, engFlavor));
+      }
+      if (engEffect) {
+        card.appendChild(el("div", { class: "ab-effect" }, engEffect));
+      }
+    } else {
+      card.appendChild(
+        el("div", { class: "ab-flavor" }, "Loading ability data…")
+      );
+    }
+
+    container.appendChild(card);
+  });
+
+  return container;
+}
+
+/* ==================================================================
+   COMPONENT: MOVES TAB
+================================================================== */
+
+function renderMovesTab(moves) {
+  const wrapper = el("div", { class: "fade-in" });
+
+  const methods = ["level-up", "machine", "egg", "tutor"];
+  const methodLabel = {
+    "level-up": "Level Up",
+    "machine":  "TM / HM",
+    "egg":      "Egg Moves",
+    "tutor":    "Tutor",
+  };
+
+  // Filter buttons
+  let currentMethod = "level-up";
+  const filterRow = el("div", { class: "moves-filter" });
+  const tableWrap = el("div", { class: "moves-scroll" });
+
+  function buildTable(method) {
+    const filtered = moves
+      .filter(m => m.version_group_details.some(d => d.move_learn_method.name === method))
+      .map(m => {
+        const det = m.version_group_details.find(d => d.move_learn_method.name === method);
+        return {
+          name: m.move.name,
+          level: det?.level_learned_at || 0,
+          isMeta: META_MOVES.has(m.move.name)
+        };
+      })
+      .sort((a, b) => (a.level - b.level) || a.name.localeCompare(b.name));
+
+    const table = el("table", { class: "moves-table" });
+
+    // Header
+    const thead = el("thead");
+    const headCells = [];
+    if (method === "level-up") headCells.push(el("th", {}, "Lv."));
+    headCells.push(el("th", {}, "Move"));
+    thead.appendChild(el("tr", {}, ...headCells));
+    table.appendChild(thead);
+
+    // Body
+    const tbody = el("tbody");
+    if (!filtered.length) {
+      tbody.appendChild(
+        el("tr", {},
+          el("td", {
+            colspan: "3",
+            style: { color: "var(--muted)", padding: "28px", textAlign: "center" }
+          }, "No moves available for this method.")
+        )
+      );
+    }
+    filtered.forEach(mv => {
+      const nameCell = el("td", {},
+        el("div", { class: "move-name-cell" },
+          formatName(mv.name),
+          ...(mv.isMeta ? [el("span", { class: "meta-tag" }, "META")] : [])
+        )
+      );
+      const cells = [];
+      if (method === "level-up") {
+        cells.push(el("td", { class: "mono-val" }, mv.level ? String(mv.level) : "—"));
+      }
+      cells.push(nameCell);
+      tbody.appendChild(el("tr", {}, ...cells));
+    });
+    table.appendChild(tbody);
+    return table;
+  }
+
+  methods.forEach(m => {
+    const btn = el("button", {
+      class: `filter-btn${m === currentMethod ? " active" : ""}`,
+      onClick: () => {
+        currentMethod = m;
+        filterRow.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        tableWrap.innerHTML = "";
+        tableWrap.appendChild(buildTable(m));
+      }
+    }, methodLabel[m]);
+    filterRow.appendChild(btn);
+  });
+
+  tableWrap.appendChild(buildTable(currentMethod));
+  wrapper.appendChild(filterRow);
+  wrapper.appendChild(tableWrap);
+  return wrapper;
+}
+
+/* ==================================================================
+   COMPONENT: POKEMON CARD (hero + tabs)
+================================================================== */
+
+function renderPokemonCard(pkData, species, abilityDetails) {
+  const types     = pkData.types.map(t => t.type.name);
+  const mainColor = typeColor(types[0]);
+  const flavorText = species?.flavor_text_entries
+    ?.filter(e => e.language.name === "en")
+    ?.slice(-1)[0]?.flavor_text
+    ?.replace(/\f/g, " ") || "";
+  const genus = species?.genera?.find(g => g.language.name === "en")?.genus || "";
+
+  const card = el("div", { class: "pokemon-card fade-in" });
+
+  // ── Hero ──────────────────────────────────────────────
+  const heroLeft = el("div", {
+    class: "pk-left",
+    style: {
+      background: `linear-gradient(135deg, ${mainColor}12, ${mainColor}25)`
+    }
+  },
+    el("div", { class: "pk-deco-ball", style: { borderColor: mainColor + "18" } }),
+    el("div", { class: "pk-deco-line" }),
+    el("div", { class: "pk-num" }, `#${String(pkData.id).padStart(4, "0")}`),
+    (() => {
+      const img = el("img", {
+        class: "pk-img",
+        alt: pkData.name,
+        src: pkData.sprites?.other?.["official-artwork"]?.front_default
+          || pkData.sprites?.front_default
+          || ""
+      });
+      return img;
+    })()
+  );
+
+  const typesBadges = types.map(t => renderTypeBadge(t));
+  const metaItems = [
+    ["Height",   (pkData.height / 10).toFixed(1) + " m"],
+    ["Weight",   (pkData.weight / 10).toFixed(1) + " kg"],
+    ["Base Exp", pkData.base_experience ? String(pkData.base_experience) : "—"],
+  ].map(([label, val]) =>
+    el("div", { class: "pk-meta-item" },
+      el("div", { class: "pk-meta-label" }, label),
+      el("div", { class: "pk-meta-val" }, val)
+    )
+  );
+
+  const heroRight = el("div", { class: "pk-right" },
+    el("div", { class: "pk-name" }, formatName(pkData.name)),
+    genus ? el("div", { class: "pk-genus" }, genus) : null,
+    el("div", { class: "types-row" }, ...typesBadges),
+    flavorText ? el("p", { class: "pk-desc" }, flavorText) : null,
+    el("div", { class: "pk-meta" }, ...metaItems)
+  );
+
+  const hero = el("div", { class: "pk-hero" }, heroLeft, heroRight);
+  card.appendChild(hero);
+
+  // ── Tabs ──────────────────────────────────────────────
+  const TAB_IDS = ["stats", "types", "abilities", "moves"];
+  const TAB_LABELS = { stats: "Stats", types: "Type Chart", abilities: "Abilities", moves: "Moves" };
+
+  let activeTab = "stats";
+  const tabBar  = el("div", { class: "tabs" });
+  const content = el("div", { class: "tab-content" });
+
+  function renderTab(id) {
+    content.innerHTML = "";
+    if (id === "stats")     content.appendChild(renderStatsTab(pkData.stats));
+    if (id === "types")     content.appendChild(renderTypesTab(types));
+    if (id === "abilities") content.appendChild(renderAbilitiesTab(pkData.abilities, abilityDetails));
+    if (id === "moves")     content.appendChild(renderMovesTab(pkData.moves));
+  }
+
+  TAB_IDS.forEach(id => {
+    const btn = el("button", {
+      class: `tab-btn${id === activeTab ? " active" : ""}`,
+      onClick: () => {
+        activeTab = id;
+        tabBar.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTab(id);
+      }
+    }, TAB_LABELS[id]);
+    tabBar.appendChild(btn);
+  });
+
+  renderTab(activeTab);
+  card.appendChild(tabBar);
+  card.appendChild(content);
+  return card;
+}
+
+/* ==================================================================
+   COMPONENT: SEARCH + AUTOCOMPLETE
+================================================================== */
+
+function renderSearch(onSelect) {
+  let allNames = [];      // [{ name, id }]
+  let suggestions = [];
+  let activeSugg  = -1;
+  let isOpen = false;
+
+  // Load full name list (1025 pokemon)
+  apiFetch(`${API}/pokemon?limit=1025`)
+    .then(d => { allNames = d.results.map((p, i) => ({ name: p.name, id: i + 1 })); })
+    .catch(() => {});
+
+  const searchWrap = el("div", { class: "search-wrap" });
+  const icon       = el("span", { class: "search-icon" }, "⌕");
+  const input      = el("input", {
+    class: "search-box",
+    type: "text",
+    placeholder: "Search Pokémon (e.g. charizard, garchomp, flutter-mane...)",
+    autocomplete: "off",
+    spellcheck: "false"
+  });
+  const clearBtn = el("button", { class: "search-clear" }, "✕");
+  const dropdown = el("div",  { class: "dropdown" });
+
+  function openDrop()  { isOpen = true;  dropdown.classList.add("open"); }
+  function closeDrop() { isOpen = false; dropdown.classList.remove("open"); activeSugg = -1; }
+
+  function buildDropdown() {
+    dropdown.innerHTML = "";
+    suggestions.forEach((s, i) => {
+      const spriteUrl = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${s.id}.png`;
+      const img  = el("img", { class: "drop-sprite", src: spriteUrl, alt: s.name });
+      const item = el("div", {
+        class: `drop-item${i === activeSugg ? " active" : ""}`,
+        onMousedown: (e) => {
+          e.preventDefault();
+          input.value = s.name;
+          clearBtn.classList.add("visible");
+          closeDrop();
+          onSelect(s.name);
+        }
+      },
+        img,
+        el("span", { class: "drop-num" }, `#${String(s.id).padStart(4, "0")}`),
+        el("span", { class: "drop-name" }, formatName(s.name))
+      );
+      dropdown.appendChild(item);
+    });
+  }
+
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    clearBtn.classList.toggle("visible", !!q);
+    if (!q) { suggestions = []; closeDrop(); return; }
+    suggestions = allNames.filter(p => p.name.startsWith(q)).slice(0, 10);
+    activeSugg  = -1;
+    if (suggestions.length) { buildDropdown(); openDrop(); }
+    else closeDrop();
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      activeSugg = Math.min(activeSugg + 1, suggestions.length - 1);
+      buildDropdown();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      activeSugg = Math.max(activeSugg - 1, -1);
+      buildDropdown();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const sel = activeSugg >= 0 ? suggestions[activeSugg].name : input.value.trim();
+      if (!sel) return;
+      input.value = sel;
+      clearBtn.classList.add("visible");
+      closeDrop();
+      onSelect(sel);
+    } else if (e.key === "Escape") {
+      closeDrop();
+    }
+  });
+
+  input.addEventListener("focus", () => {
+    if (suggestions.length) openDrop();
+  });
+
+  clearBtn.addEventListener("click", () => {
+    input.value = "";
+    clearBtn.classList.remove("visible");
+    suggestions = [];
+    closeDrop();
+    onSelect(null);    // signal clear
+  });
+
+  document.addEventListener("mousedown", (e) => {
+    if (!searchWrap.contains(e.target)) closeDrop();
+  });
+
+  searchWrap.appendChild(icon);
+  searchWrap.appendChild(input);
+  searchWrap.appendChild(clearBtn);
+  searchWrap.appendChild(dropdown);
+  return searchWrap;
+}
+
+/* ==================================================================
+   APP BOOTSTRAP
+================================================================== */
+
+async function init() {
+  const app    = document.getElementById("app");
+  const main   = el("div", { class: "main" });
+  let cardNode = null;
+
+  // ── State helpers ──
+  function showState(icon, title, hint, isError = false) {
+    main.innerHTML = "";
+    cardNode = null;
+    const titleClass = isError ? "state-title state-error" : "state-title";
+    const stateEl = el("div", { class: "state-center" },
+      el("span", { class: "state-icon" }, icon),
+      el("div", { class: titleClass }, title),
+      hint ? el("div", { class: "state-hint" }, hint) : null
+    );
+    main.appendChild(stateEl);
+  }
+
+  function showLoading() {
+    main.innerHTML = "";
+    cardNode = null;
+    const dots = el("div", { class: "loading-dots" },
+      el("span"), el("span"), el("span")
+    );
+    const wrap = el("div", { class: "state-center" },
+      dots,
+      el("div", { style: { marginTop: "14px", fontSize: "14px" } }, "Loading Pokémon data…")
+    );
+    main.appendChild(wrap);
+  }
+
+  // ── Fetch & render pokemon ──
+  async function loadPokemon(name) {
+    if (!name) {
+      showState("🔍", "Search for any Pokémon", "Type a name above — autocomplete will guide you");
+      return;
+    }
+
+    showLoading();
+
+    try {
+      const slug = name.toLowerCase();
+
+      // Parallel: pokemon data + species
+      const [pkData, spData] = await Promise.all([
+        apiFetch(`${API}/pokemon/${slug}`),
+        apiFetch(`${API}/pokemon-species/${slug}`).catch(() => null),
+      ]);
+
+      // Fetch all ability details in parallel
+      const abUrls    = pkData.abilities.map(a => a.ability.url);
+      const abResults = await Promise.all(
+        abUrls.map(u => apiFetch(u).catch(() => null))
+      );
+      const abilityDetails = {};
+      pkData.abilities.forEach((a, i) => {
+        if (abResults[i]) abilityDetails[a.ability.name] = abResults[i];
+      });
+
+      // Render card
+      main.innerHTML = "";
+      cardNode = renderPokemonCard(pkData, spData, abilityDetails);
+      main.appendChild(cardNode);
+
+    } catch (err) {
+      showState("⚠", err.message || "Pokémon not found",
+        "Check the spelling or try another name.", true);
+    }
+  }
+
+  // ── Header ──
+  const header = el("div", { class: "header" },
+    el("div", { class: "logo" }, "Generation VI+ · 18 Types · Ability Data"),
+    el("div", { class: "title" }, "PokéDex Pro"),
+    el("div", { class: "subtitle" }, "Type effectiveness · Abilities · Moves · Base stats"),
+    renderSearch(loadPokemon)
+  );
+
+  // ── Initial state ──
+  showState("🔍", "Search for any Pokémon", "Type a name above — autocomplete will guide you");
+
+  app.appendChild(header);
+  app.appendChild(main);
+}
+
+init();
+</script>
+</body>
+</html>
